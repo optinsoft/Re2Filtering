@@ -1,6 +1,6 @@
 # Re2Filtering
 
-A thread-safe .NET library for matching input text against a set of regular expressions in linear time, powered by Google's [RE2](https://github.com/google/re2) (`FilteredRE2`) with Aho-Corasick prefiltering over extracted literal atoms.
+A thread-safe .NET library for matching input text against a set of regular expressions in linear time, powered by Google's [RE2](https://github.com/google/re2) (`FilteredRE2`) with a compressed flat-table Aho-Corasick DFA over extracted literal atoms.
 
 ```csharp
 using Re2Filtering;
@@ -16,9 +16,9 @@ int count = matcher.MatchAll("foo42", ids);   // count = 1, ids[0] == fooId
 
 ## Features
 
-- **Multi-pattern matching** — patterns are indexed by `FilteredRE2`, which extracts literal atoms, scans the input in a single pass with an Aho-Corasick automaton, and verifies only candidate expressions with RE2.
+- **Multi-pattern matching** — patterns are indexed by `FilteredRE2`, which extracts literal atoms, scans the input in a single pass with a compressed power-of-two Aho-Corasick DFA (`uint16_t` state indices when possible), and verifies only candidate expressions with RE2.
 - **Linear-time guarantee** — RE2 uses finite automata rather than backtracking, avoiding catastrophic backtracking on pathological patterns.
-- **Thread-safe after `Compile()`** — `MatchAll` and `MatchAllUtf8` may be called concurrently from multiple threads on a single compiled `Re2FilteredMatcher` instance.
+- **Thread-safe after `Compile()`** — `MatchAll` and `MatchAllUtf8` may be called concurrently from multiple threads on a single compiled `Re2FilteredMatcher` instance without `SafeHandle` reference-counting contention. Ensure all concurrent calls have completed before calling `Dispose()`.
 - **UTF-8 native** — `MatchAll` encodes .NET strings to UTF-8 via `stackalloc` / `ArrayPool<byte>`, and `MatchAllUtf8` accepts `ReadOnlySpan<byte>` directly with no transcoding.
 - **Target** — `net8.0`.
 - **No external NuGet dependencies** — the managed library uses only the BCL and source-generated `[LibraryImport]` P/Invoke bindings.
@@ -40,7 +40,7 @@ using Re2Filtering;
 | `int MatchAll(string text, Span<int> destinationIds)` | Writes matched pattern IDs into `destinationIds` and returns the total match count. If the return value exceeds `destinationIds.Length`, grow the buffer and retry. |
 | `int MatchAllUtf8(ReadOnlySpan<byte> textUtf8, Span<int> destinationIds)` | Same as `MatchAll`, operating directly on UTF-8 bytes without UTF-16 transcoding. |
 | `string GetPattern(int id)` | Returns the original pattern string for an identifier returned by `Add`. |
-| `void Dispose()` | Releases the native `FilteredRE2` and Aho-Corasick resources via `SafeHandle`. |
+| `void Dispose()` | Releases the native `FilteredRE2` and Aho-Corasick resources. Stop all concurrent calls before disposing. |
 
 Note that `FilteredRE2::AllMatches` reports matches in prefilter tree order rather than sorted ID order; sort `destinationIds[..count]` if deterministic ascending order is needed.
 
@@ -62,11 +62,13 @@ Sample results (16 logical processors, Release build), in lines per second:
 
 | Patterns | `Regex` | `Regex` (Compiled) | `Re2FilteredMatcher` |
 |---:|---:|---:|---:|
-| 1 | 10,465,469 | 12,305,670 | 1,050,608 |
-| 10 | 2,322,827 | 1,983,242 | 983,088 |
-| 100 | 213,971 | 147,499 | 965,301 |
-| 1000 | 19,131 | 8,090 | 934,635 |
-| 5000 | 3,321 | — | 519,136 |
+| 1 | 10,433,197 | 12,166,371 | 1,850,264 |
+| 10 | 2,160,730 | 2,030,978 | 1,842,529 |
+| 100 | 200,164 | 148,228 | 1,789,798 |
+| 1000 | 18,239 | 8,078 | 1,743,682 |
+| 5000 | 2,433 | — | 854,305 |
+
+With 1000 patterns across 16 threads, a single shared instance reaches 13,935,162 lines/s (8.0x over 1,752,232 lines/s on 1 thread) vs. 13,398,809 lines/s with separate instances per thread. On `^(a+)+$` with 100,000 `a` characters followed by `!`, `Re2FilteredMatcher` finishes in 0.332 ms while backtracking `Regex` times out after 2 s.
 
 For a handful of patterns plain `Regex` is faster because P/Invoke and UTF-8 encoding dominate; as the pattern count grows into the hundreds or thousands, `Re2FilteredMatcher` pulls ahead substantially. Results depend on hardware, patterns, and input text.
 
@@ -110,4 +112,4 @@ dotnet pack Re2Filtering -c Release
 
 ## License
 
-Add your chosen project license here. Both bundled native dependencies ([RE2](https://github.com/google/re2) and [Abseil](https://github.com/abseil/abseil-cpp)) are distributed under permissive open-source licenses (BSD-3-Clause and Apache-2.0, respectively).
+Re2Filtering is distributed under the [GPL-2.0](LICENSE). Both bundled native dependencies ([RE2](https://github.com/google/re2) and [Abseil](https://github.com/abseil/abseil-cpp)) are distributed under permissive open-source licenses (BSD-3-Clause and Apache-2.0, respectively).

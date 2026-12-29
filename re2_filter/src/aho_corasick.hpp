@@ -1,12 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <queue>
 #include <string>
 #include <vector>
-#include <algorithm>
 
 #include "absl/strings/string_view.h"
 
@@ -30,82 +31,131 @@ namespace detail {
 class AhoCorasick {
 public:
     void Build(const std::vector<std::string>& atoms) {
-        constexpr size_t kAlphabet = 256;
+        // 1. Build byte-to-equivalence-class map (class 0 = unused bytes).
+        // Uppercase ASCII bytes map directly to their lowercase class.
+        byte_to_class_.fill(0);
+        std::array<uint8_t, 256> lower_to_class{};
+        uint16_t next_class = 1;
 
+        for (const std::string& atom : atoms) {
+            for (unsigned char raw : atom) {
+                unsigned char ch = detail::kAsciiLower[raw];
+                if (lower_to_class[ch] == 0 && next_class < 256) {
+                    lower_to_class[ch] = static_cast<uint8_t>(next_class++);
+                }
+            }
+        }
+
+        for (size_t b = 0; b < 256; ++b) {
+            byte_to_class_[b] = lower_to_class[detail::kAsciiLower[b]];
+        }
+        alphabet_size_ = next_class;
+
+        unsigned shift = 1;
+        while ((size_t{ 1 } << shift) < next_class) {
+            ++shift;
+        }
+        row_shift_ = shift;
+        alphabet_size_ = size_t{ 1 } << shift;
+
+        constexpr uint32_t kNoLink = std::numeric_limits<uint32_t>::max();
+
+        // 2. Build trie over compressed symbol classes.
         struct TrieNode {
-            std::array<int, kAlphabet> next;
-            int fail = 0;
-            int dict_link = -1;
+            std::vector<uint32_t> next;
+            uint32_t fail = 0;
+            uint32_t dict_link = kNoLink;
             std::vector<int> outputs;
 
-            TrieNode() { next.fill(-1); }
+            explicit TrieNode(size_t alpha) : next(alpha, kNoLink) {}
         };
 
         std::vector<TrieNode> trie;
-        trie.emplace_back();  // root = 0
+        trie.emplace_back(alphabet_size_);  // root = 0
 
         for (int atom_id = 0; atom_id < static_cast<int>(atoms.size()); ++atom_id) {
-            int state = 0;
-            for (unsigned char ch : atoms[atom_id]) {
-                int next_state = trie[state].next[ch];
-                if (next_state == -1) {
-                    next_state = static_cast<int>(trie.size());
-                    trie[state].next[ch] = next_state;
-                    trie.emplace_back();
+            uint32_t state = 0;
+            for (unsigned char raw : atoms[atom_id]) {
+                uint8_t sym = byte_to_class_[raw];
+                uint32_t next_state = trie[state].next[sym];
+                if (next_state == kNoLink) {
+                    next_state = static_cast<uint32_t>(trie.size());
+                    trie[state].next[sym] = next_state;
+                    trie.emplace_back(alphabet_size_);
                 }
                 state = next_state;
             }
             trie[state].outputs.push_back(atom_id);
         }
 
-        // Complete the automaton into a total DFA in BFS order.
-        std::queue<int> q;
-        for (size_t ch = 0; ch < kAlphabet; ++ch) {
-            int next_state = trie[0].next[ch];
-            if (next_state != -1) {
+        // 3. Complete into a total DFA in BFS order.
+        std::queue<uint32_t> q;
+        for (size_t sym = 0; sym < alphabet_size_; ++sym) {
+            uint32_t next_state = trie[0].next[sym];
+            if (next_state != kNoLink) {
                 trie[next_state].fail = 0;
                 q.push(next_state);
             }
             else {
-                trie[0].next[ch] = 0;
+                trie[0].next[sym] = 0;
             }
         }
 
         while (!q.empty()) {
-            int u = q.front();
+            uint32_t u = q.front();
             q.pop();
 
-            int f = trie[u].fail;
-            for (size_t ch = 0; ch < kAlphabet; ++ch) {
-                int v = trie[u].next[ch];
-                if (v != -1) {
-                    int vf = trie[f].next[ch];
+            uint32_t f = trie[u].fail;
+            for (size_t sym = 0; sym < alphabet_size_; ++sym) {
+                uint32_t v = trie[u].next[sym];
+                if (v != kNoLink) {
+                    uint32_t vf = trie[f].next[sym];
                     trie[v].fail = vf;
                     trie[v].dict_link =
                         !trie[vf].outputs.empty() ? vf : trie[vf].dict_link;
                     q.push(v);
                 }
                 else {
-                    trie[u].next[ch] = trie[f].next[ch];
+                    trie[u].next[sym] = trie[f].next[sym];
                 }
             }
         }
 
-        // Pack transitions and flattened terminal outputs into contiguous arrays.
+        // 4. Pack transitions into uint16_t when possible, else uint32_t.
         const size_t state_count = trie.size();
-        transitions_.resize(state_count * kAlphabet);
+        const size_t total_entries = state_count * alphabet_size_;
+        use_u16_ = (state_count <= std::numeric_limits<uint16_t>::max());
+
+        if (use_u16_) {
+            transitions_u32_.clear();
+            transitions_u32_.shrink_to_fit();
+            transitions_u16_.resize(total_entries);
+        }
+        else {
+            transitions_u16_.clear();
+            transitions_u16_.shrink_to_fit();
+            transitions_u32_.resize(total_entries);
+        }
+
         states_.resize(state_count);
         outputs_.clear();
 
         for (size_t s = 0; s < state_count; ++s) {
             const auto& src = trie[s].next;
-            int* dst = transitions_.data() + s * kAlphabet;
-            for (size_t ch = 0; ch < kAlphabet; ++ch) {
-                dst[ch] = src[ch];
+            const size_t row = s * alphabet_size_;
+            if (use_u16_) {
+                for (size_t sym = 0; sym < alphabet_size_; ++sym) {
+                    transitions_u16_[row + sym] = static_cast<uint16_t>(src[sym]);
+                }
+            }
+            else {
+                for (size_t sym = 0; sym < alphabet_size_; ++sym) {
+                    transitions_u32_[row + sym] = src[sym];
+                }
             }
 
             uint32_t offset = static_cast<uint32_t>(outputs_.size());
-            for (int out_state = static_cast<int>(s); out_state != -1;
+            for (uint32_t out_state = static_cast<uint32_t>(s); out_state != kNoLink;
                 out_state = trie[out_state].dict_link) {
                 for (int atom_id : trie[out_state].outputs) {
                     outputs_.push_back(atom_id);
@@ -120,11 +170,10 @@ public:
         size_t atom_count,
         std::vector<int>* matched) const {
         matched->clear();
-        if (atom_count == 0 || transitions_.empty()) {
+        if (atom_count == 0 || alphabet_size_ <= 1) {
             return;
         }
 
-        // Per-thread generation-stamped deduplication avoids memset and allocations.
         thread_local std::vector<uint32_t> seen_gen;
         thread_local uint32_t current_gen = 0;
 
@@ -136,20 +185,40 @@ public:
             current_gen = 1;
         }
 
-        const int* const trans = transitions_.data();
+        if (use_u16_) {
+            ScanImpl(transitions_u16_.data(), text, seen_gen.data(), current_gen,
+                matched);
+        }
+        else {
+            ScanImpl(transitions_u32_.data(), text, seen_gen.data(), current_gen,
+                matched);
+        }
+    }
+
+private:
+    struct StateOutputs {
+        uint32_t offset = 0;
+        uint32_t count = 0;
+    };
+
+    template <typename StateIndex>
+    void ScanImpl(const StateIndex* const trans,
+        absl::string_view text,
+        uint32_t* const seen,
+        const uint32_t gen,
+        std::vector<int>* matched) const {
+        const uint8_t* const b2c = byte_to_class_.data();
         const StateOutputs* const state_outs = states_.data();
         const int* const outs = outputs_.data();
-        uint32_t* const seen = seen_gen.data();
-        const uint32_t gen = current_gen;
+        const unsigned shift = row_shift_;
 
-        int state = 0;
+        size_t state = 0;
         const auto* ptr = reinterpret_cast<const unsigned char*>(text.data());
         const auto* end = ptr + text.size();
 
         while (ptr < end) {
-            // FilteredRE2 emits atoms in ASCII lowercase.
-            unsigned char ch = detail::kAsciiLower[*ptr++];
-            state = trans[(static_cast<size_t>(state) << 8) | ch];
+            uint8_t sym = b2c[*ptr++];
+            state = trans[(state << shift) | sym];
 
             const StateOutputs info = state_outs[state];
             if (info.count != 0) {
@@ -165,13 +234,12 @@ public:
         }
     }
 
-private:
-    struct StateOutputs {
-        uint32_t offset = 0;
-        uint32_t count = 0;
-    };
-
-    std::vector<int> transitions_;
+    std::array<uint8_t, 256> byte_to_class_{};
+    size_t alphabet_size_ = 2;
+    unsigned row_shift_ = 1;
+    bool use_u16_ = true;
+    std::vector<uint16_t> transitions_u16_;
+    std::vector<uint32_t> transitions_u32_;
     std::vector<StateOutputs> states_;
     std::vector<int> outputs_;
 };
