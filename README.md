@@ -20,7 +20,7 @@ int count = matcher.MatchAll("foo42", ids);   // count = 1, ids[0] == fooId
 - **Linear-time guarantee** — RE2 uses finite automata rather than backtracking, avoiding catastrophic backtracking on pathological patterns.
 - **Thread-safe after `Compile()`** — `MatchAll` and `MatchAllUtf8` may be called concurrently from multiple threads on a single compiled `Re2FilteredMatcher` instance without `SafeHandle` reference-counting contention. Ensure all concurrent calls have completed before calling `Dispose()`.
 - **UTF-8 native** — `MatchAll` encodes .NET strings to UTF-8 via `stackalloc` / `ArrayPool<byte>`, and `MatchAllUtf8` accepts `ReadOnlySpan<byte>` directly with no transcoding.
-- **Target** — `net8.0`.
+- **Targets** — `net8.0`, `net9.0`, `net10.0`.
 - **No external NuGet dependencies** — the managed library uses only the BCL and source-generated `[LibraryImport]` P/Invoke bindings.
 - **Native libraries bundled** — `re2_filter` embeds `re2` and `abseil-cpp` statically into a single shared library per platform under `runtimes/<rid>/native/`.
 

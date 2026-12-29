@@ -42,6 +42,7 @@ extern "C" {
 
         RE2::Options opts;
         opts.set_case_sensitive(case_sensitive != 0);
+        opts.set_log_errors(false);
 
         absl::string_view pat(reinterpret_cast<const char*>(pattern_utf8),
             pattern_len);
