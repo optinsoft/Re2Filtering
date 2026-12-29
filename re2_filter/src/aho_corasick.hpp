@@ -58,7 +58,7 @@ public:
         row_shift_ = shift;
         alphabet_size_ = size_t{ 1 } << shift;
 
-        constexpr uint32_t kNoLink = std::numeric_limits<uint32_t>::max();
+        static constexpr uint32_t kNoLink = std::numeric_limits<uint32_t>::max();
 
         // 2. Build trie over compressed symbol classes.
         struct TrieNode {
