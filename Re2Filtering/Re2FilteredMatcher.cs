@@ -62,7 +62,8 @@ public sealed partial class Re2FilteredMatcher : IDisposable
         try
         {
             Encoding.UTF8.GetBytes(pattern, utf8);
-            int err = NativeMethods.Add(_handle, utf8, (nuint)utf8.Length, caseSensitive ? 1 : 0, out int id);
+            int err = NativeMethods.Add(_handle.DangerousGetHandle(), utf8, (nuint)utf8.Length, caseSensitive ? 1 : 0, out int id);
+            GC.KeepAlive(_handle);
             if (err != 0)
                 throw new ArgumentException($"RE2 compilation error (code {err}) for pattern: {pattern}");
 
@@ -90,7 +91,8 @@ public sealed partial class Re2FilteredMatcher : IDisposable
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
         if (_compiled) return;
 
-        int rc = NativeMethods.Compile(_handle);
+        int rc = NativeMethods.Compile(_handle.DangerousGetHandle());
+        GC.KeepAlive(_handle);
         if (rc != 0)
             throw new InvalidOperationException($"Compile() failed with code: {rc}");
 
@@ -143,7 +145,8 @@ public sealed partial class Re2FilteredMatcher : IDisposable
         if (!_compiled)
             throw new InvalidOperationException("Call Compile() first.");
 
-        int total = NativeMethods.MatchAll(_handle, textUtf8, (nuint)textUtf8.Length, destinationIds, destinationIds.Length);
+        int total = NativeMethods.MatchAll(_handle.DangerousGetHandle(), textUtf8, (nuint)textUtf8.Length, destinationIds, destinationIds.Length);
+        GC.KeepAlive(_handle);
         if (total < 0)
             throw new InvalidOperationException("re2_filter_match_all failed.");
 
@@ -204,18 +207,18 @@ public sealed partial class Re2FilteredMatcher : IDisposable
 
         [LibraryImport(LibName, EntryPoint = "re2_filter_add")]
         internal static partial int Add(
-            FilterHandle handle,
+            nint handle,
             ReadOnlySpan<byte> patternUtf8,
             nuint patternLen,
             int caseSensitive,
             out int outId);
 
         [LibraryImport(LibName, EntryPoint = "re2_filter_compile")]
-        internal static partial int Compile(FilterHandle handle);
+        internal static partial int Compile(nint handle);
 
         [LibraryImport(LibName, EntryPoint = "re2_filter_match_all")]
         internal static partial int MatchAll(
-            FilterHandle handle,
+            nint handle,
             ReadOnlySpan<byte> textUtf8,
             nuint textLen,
             Span<int> outIds,
