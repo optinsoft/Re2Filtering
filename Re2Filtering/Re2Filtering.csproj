@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <RootNamespace>Re2Filtering</RootNamespace>
+    <AssemblyName>Re2Filtering</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	<GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Re2Filtering</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Vitaly Yakovlev (optinsoft)</Authors>
+    <Owners>optinsoft</Owners>
+    <Copyright>Copyright © Vitaly Yakovlev, vitaly@optinsoft.net</Copyright>
+    <Description>Thread-safe multi-pattern regex matching based on Vectorscan.</Description>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+        
+  <ItemGroup>
+    <!-- native/<rid>/<library> -> runtimes/<rid>/native/ -->
+    <None Include="../native/win-x64/*.*" Pack="true" PackagePath="runtimes/win-x64/native"
+          Link="runtimes/win-x64/native/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../native/linux-x64/*.*" Pack="true" PackagePath="runtimes/linux-x64/native"
+          Link="runtimes/linux-x64/native/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../native/linux-arm64/*.*" Pack="true" PackagePath="runtimes/linux-arm64/native"
+          Link="runtimes/linux-arm64/native/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../native/osx-arm64/*.*" Pack="true" PackagePath="runtimes/osx-arm64/native"
+          Link="runtimes/osx-arm64/native/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
