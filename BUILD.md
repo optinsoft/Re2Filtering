@@ -32,5 +32,5 @@ cp -f re2_filter/build/re2_filter.so native/linux-arm64/
 cmake -S re2_filter -B re2_filter/build
 cmake --build re2_filter/build --config Release
 mkdir -p re2_filter/build/Release/re2_filter.dll native/osx-arm64
-cp -f re2_filter/build/re2_filter.so native/osx-arm64/
+cp -f re2_filter/build/re2_filter.dylib native/osx-arm64/
 ```
