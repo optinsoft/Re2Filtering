@@ -13,7 +13,7 @@ Copy-Item re2_filter\build\Release\re2_filter.dll native\win-x64\re2_filter.dll 
 ```powershell
 cmake -S re2_filter -B re2_filter/build
 cmake --build re2_filter/build --config Release
-mkdir -p re2_filter/build/Release/re2_filter.dll native/linux-x64
+mkdir -p native/linux-x64
 cp -f re2_filter/build/re2_filter.so native/linux-x64/
 ```
 
@@ -22,7 +22,7 @@ cp -f re2_filter/build/re2_filter.so native/linux-x64/
 ```powershell
 cmake -S re2_filter -B re2_filter/build
 cmake --build re2_filter/build --config Release
-mkdir -p re2_filter/build/Release/re2_filter.dll native/linux-arm64
+mkdir -p native/linux-arm64
 cp -f re2_filter/build/re2_filter.so native/linux-arm64/
 ```
 
@@ -31,6 +31,6 @@ cp -f re2_filter/build/re2_filter.so native/linux-arm64/
 ```powershell
 cmake -S re2_filter -B re2_filter/build
 cmake --build re2_filter/build --config Release
-mkdir -p re2_filter/build/Release/re2_filter.dll native/osx-arm64
+mkdir -p native/osx-arm64
 cp -f re2_filter/build/re2_filter.dylib native/osx-arm64/
 ```
