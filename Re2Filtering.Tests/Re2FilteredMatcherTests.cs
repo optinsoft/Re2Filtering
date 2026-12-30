@@ -81,6 +81,17 @@ public class Re2FilteredMatcherTests
         Assert.Equal(0, ids[0]);
     }
 
+    // FilteredRE2 returns lowercased atoms, so the prefilter must lowercase non-ASCII text too.
+    [Theory]
+    [InlineData("Привет", "Привет", true)]
+    [InlineData("привет", "ПРИВЕТ", false)]
+    [InlineData("Ärger", "Ärger", true)]
+    public void MatchesNonAsciiUpperCase(string pattern, string text, bool caseSensitive)
+    {
+        using var matcher = CreateCompiled([pattern], caseSensitive);
+        Assert.Equal([0], MatchSorted(matcher, text));
+    }
+
     [Fact]
     public void RespectsCaseSensitivityPerPattern()
     {

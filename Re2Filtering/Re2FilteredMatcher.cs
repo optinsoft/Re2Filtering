@@ -145,12 +145,44 @@ public sealed partial class Re2FilteredMatcher : IDisposable
         if (!_compiled)
             throw new InvalidOperationException("Call Compile() first.");
 
-        int total = NativeMethods.MatchAll(_handle.DangerousGetHandle(), textUtf8, (nuint)textUtf8.Length, destinationIds, destinationIds.Length);
-        GC.KeepAlive(_handle);
-        if (total < 0)
-            throw new InvalidOperationException("re2_filter_match_all failed.");
+        // FilteredRE2 atoms are lowercase. The native code folds ASCII itself,
+        // so a lowercased copy is needed only for non-ASCII text.
+        byte[]? rented = null;
+        ReadOnlySpan<byte> lower = textUtf8;
+        if (!Ascii.IsValid(textUtf8))
+        {
+            // Lowercasing can make UTF-8 longer; 3x also covers invalid bytes (U+FFFD).
+            rented = ArrayPool<byte>.Shared.Rent(checked(textUtf8.Length * 3));
+            lower = rented.AsSpan(0, ToLowerUtf8(textUtf8, rented));
+        }
 
-        return total;
+        try
+        {
+            int total = NativeMethods.MatchAll(_handle.DangerousGetHandle(), textUtf8, (nuint)textUtf8.Length,
+                lower, (nuint)lower.Length, destinationIds, destinationIds.Length);
+            GC.KeepAlive(_handle);
+            if (total < 0)
+                throw new InvalidOperationException("re2_filter_match_all failed.");
+
+            return total;
+        }
+        finally
+        {
+            if (rented is not null)
+                ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    private static int ToLowerUtf8(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        int written = 0;
+        while (!source.IsEmpty)
+        {
+            Rune.DecodeFromUtf8(source, out Rune rune, out int consumed);
+            written += Rune.ToLowerInvariant(rune).EncodeToUtf8(destination[written..]);
+            source = source[consumed..];
+        }
+        return written;
     }
 
     /// <summary>
@@ -168,8 +200,8 @@ public sealed partial class Re2FilteredMatcher : IDisposable
     private static partial class NativeMethods
     {
         private const string LibName = "re2_filter";
-		
-		static NativeMethods() =>
+
+        static NativeMethods() =>
             NativeLibrary.SetDllImportResolver(typeof(NativeMethods).Assembly, Resolve);
 
         private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
@@ -198,7 +230,7 @@ public sealed partial class Re2FilteredMatcher : IDisposable
 
             throw new DllNotFoundException($"Native library '{fileName}' not found (probed '{local}').");
         }
-		
+
         [LibraryImport(LibName, EntryPoint = "re2_filter_create")]
         internal static partial nint Create(int minAtomLen);
 
@@ -221,6 +253,8 @@ public sealed partial class Re2FilteredMatcher : IDisposable
             nint handle,
             ReadOnlySpan<byte> textUtf8,
             nuint textLen,
+            ReadOnlySpan<byte> lowerUtf8,
+            nuint lowerLen,
             Span<int> outIds,
             int outCapacity);
     }

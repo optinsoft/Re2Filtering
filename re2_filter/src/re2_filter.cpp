@@ -64,15 +64,19 @@ extern "C" {
     RE2_API int re2_filter_match_all(const NativeFilter* handle,
         const uint8_t* text_utf8,
         size_t text_len,
+        const uint8_t* lower_utf8,  // lowercased copy of the text, used to find atoms
+        size_t lower_len,
         int* out_ids,
         int out_capacity) {
-        if (!handle || (!text_utf8 && text_len > 0)) return -1;
+        if (!handle || (!text_utf8 && text_len > 0) ||
+            (!lower_utf8 && lower_len > 0)) return -1;
 
         thread_local std::vector<int> matched_atoms;
         thread_local std::vector<int> matched_ids;
 
         absl::string_view text(reinterpret_cast<const char*>(text_utf8), text_len);
-        handle->ac.FindMatchedAtoms(text, handle->atom_count, &matched_atoms);
+        absl::string_view lower(reinterpret_cast<const char*>(lower_utf8), lower_len);
+        handle->ac.FindMatchedAtoms(lower, handle->atom_count, &matched_atoms);
 
         matched_ids.clear();
         handle->filter.AllMatches(text, matched_atoms, &matched_ids);
