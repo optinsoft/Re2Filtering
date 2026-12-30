@@ -1,12 +1,32 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Re2Filtering", "Re2Filtering\Re2Filtering.csproj", "{AF07DCD0-30DB-A454-0B9C-3E4CC6499211}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Re2Filtering.Demo", "Re2Filtering.Demo\Re2Filtering.Demo.csproj", "{83EDDC58-6A56-CDF2-7DC0-1F53D1035DF5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Re2Filtering.Tests", "Re2Filtering.Tests\Re2Filtering.Tests.csproj", "{8D461CD3-9908-BF19-D511-4CE8DED2674D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AF07DCD0-30DB-A454-0B9C-3E4CC6499211}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF07DCD0-30DB-A454-0B9C-3E4CC6499211}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF07DCD0-30DB-A454-0B9C-3E4CC6499211}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF07DCD0-30DB-A454-0B9C-3E4CC6499211}.Release|Any CPU.Build.0 = Release|Any CPU
+		{83EDDC58-6A56-CDF2-7DC0-1F53D1035DF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{83EDDC58-6A56-CDF2-7DC0-1F53D1035DF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{83EDDC58-6A56-CDF2-7DC0-1F53D1035DF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{83EDDC58-6A56-CDF2-7DC0-1F53D1035DF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8D461CD3-9908-BF19-D511-4CE8DED2674D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8D461CD3-9908-BF19-D511-4CE8DED2674D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8D461CD3-9908-BF19-D511-4CE8DED2674D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8D461CD3-9908-BF19-D511-4CE8DED2674D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
