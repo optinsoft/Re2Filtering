@@ -18,6 +18,8 @@ struct NativeFilter {
     re2::FilteredRE2 filter;
     AhoCorasick ac;
     size_t atom_count = 0;
+    // True if some patterns have no usable atoms and must be checked for every text.
+    bool has_unfiltered = false;
 
     explicit NativeFilter(int min_atom_len) : filter(min_atom_len) {}
 };
@@ -56,6 +58,11 @@ extern "C" {
         handle->filter.Compile(&atoms);
         handle->atom_count = atoms.size();
         handle->ac.Build(atoms);
+
+        // With no atoms found, only patterns that don't need atoms remain candidates.
+        std::vector<int> unfiltered;
+        handle->filter.AllPotentials(std::vector<int>(), &unfiltered);
+        handle->has_unfiltered = !unfiltered.empty();
         return 0;
     }
 
@@ -77,6 +84,8 @@ extern "C" {
         absl::string_view text(reinterpret_cast<const char*>(text_utf8), text_len);
         absl::string_view lower(reinterpret_cast<const char*>(lower_utf8), lower_len);
         handle->ac.FindMatchedAtoms(lower, handle->atom_count, &matched_atoms);
+
+        if (matched_atoms.empty() && !handle->has_unfiltered) return 0;
 
         matched_ids.clear();
         handle->filter.AllMatches(text, matched_atoms, &matched_ids);

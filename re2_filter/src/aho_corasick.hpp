@@ -121,6 +121,33 @@ public:
             }
         }
 
+        // Renumber the states so that those with outputs come last. The scan then
+        // detects a match by comparing the state with first_output_state_,
+        // without reading states_ for every byte.
+        {
+            const size_t n = trie.size();
+            auto has_output = [&trie](size_t s) {
+                return !trie[s].outputs.empty() || trie[s].dict_link != kNoLink;
+                };
+            std::vector<uint32_t> id(n);
+            uint32_t next_id = 0;
+            for (size_t s = 0; s < n; ++s)
+                if (!has_output(s)) id[s] = next_id++;
+            first_output_state_ = next_id;
+            for (size_t s = 0; s < n; ++s)
+                if (has_output(s)) id[s] = next_id++;
+            start_state_ = id[0];
+
+            std::vector<TrieNode> ordered(n, TrieNode(0));
+            for (size_t s = 0; s < n; ++s) {
+                TrieNode& node = trie[s];
+                for (uint32_t& t : node.next) t = id[t];
+                if (node.dict_link != kNoLink) node.dict_link = id[node.dict_link];
+                ordered[id[s]] = std::move(node);
+            }
+            trie.swap(ordered);
+        }
+
         // 4. Pack transitions into uint16_t when possible, else uint32_t.
         const size_t state_count = trie.size();
         const size_t total_entries = state_count * alphabet_size_;
@@ -212,7 +239,8 @@ private:
         const int* const outs = outputs_.data();
         const unsigned shift = row_shift_;
 
-        size_t state = 0;
+        size_t state = start_state_;
+        const size_t first_output = first_output_state_;
         const auto* ptr = reinterpret_cast<const unsigned char*>(text.data());
         const auto* end = ptr + text.size();
 
@@ -220,8 +248,8 @@ private:
             uint8_t sym = b2c[*ptr++];
             state = trans[(state << shift) | sym];
 
-            const StateOutputs info = state_outs[state];
-            if (info.count != 0) {
+            if (state >= first_output) {
+                const StateOutputs info = state_outs[state];
                 const uint32_t stop = info.offset + info.count;
                 for (uint32_t i = info.offset; i < stop; ++i) {
                     int atom_id = outs[i];
@@ -238,6 +266,8 @@ private:
     size_t alphabet_size_ = 2;
     unsigned row_shift_ = 1;
     bool use_u16_ = true;
+    uint32_t start_state_ = 0;
+    uint32_t first_output_state_ = 0;
     std::vector<uint16_t> transitions_u16_;
     std::vector<uint32_t> transitions_u32_;
     std::vector<StateOutputs> states_;
